@@ -205,7 +205,7 @@ main(int argc, char *argv[])
 	}
 	
 	printf("--- %s ping statistics ---\n"
-		"%d packets transmitted, %d received , %0.0f%% packet loss\n",
+		"%d packets transmitted, %d received, %0.0f%% packet loss\n",
 		canon_host, counter, received,
 		(counter >0) ? ((counter + 1 - received)/(counter + 1)) * 100.0 : 0.0); 
 
