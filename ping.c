@@ -128,7 +128,7 @@ main(int argc, char *argv[])
 	if (setsockopt(fd, SOL_IP, IP_TTL, &ttl_val, sizeof(ttl_val)) < 0) {
 		freeaddrinfo(addresses);
 		close(fd);
-		eprintf("Unable to set TTL on socket: %s\n", host, strerror(errno));
+		eprintf("Unable to set TTL on socket to host %s: %s\n", host, strerror(errno));
 	}
 
 	struct timeval tv_out;
@@ -156,12 +156,13 @@ main(int argc, char *argv[])
 		}
 		packet.header.checksum = 0; /* set to 0 for checksum computation */
 		packet.header.checksum = checksum(&packet, sizeof(packet));
-		counter++;
 
 		sleep(1);
 		if (terminate) {
 			continue;
 		}
+
+		counter++;
 
 		clock_gettime(CLOCK_MONOTONIC, &time_start);
 		
@@ -206,7 +207,7 @@ main(int argc, char *argv[])
 	printf("--- %s ping statistics ---\n"
 		"%d packets transmitted, %d received , %0.0f%% packet loss\n",
 		canon_host, counter, received,
-		((counter - received)/counter) * 100.0); 
+		(counter >0) ? ((counter + 1 - received)/(counter + 1)) * 100.0 : 0.0); 
 
 	freeaddrinfo(addresses);
 	
