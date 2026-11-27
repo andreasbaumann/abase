@@ -166,7 +166,7 @@ main(int argc, char *argv[])
 
 		clock_gettime(CLOCK_MONOTONIC, &time_start);
 		
-		if (sendto(fd, &packet, sizeof(packet), 0, ping_address, sizeof(*ping_address)) < 0) {
+		if (sendto(fd, &packet, sizeof(packet), 0, ping_address, address->ai_addrlen) < 0) {
 			weprintf("Unable to send packet to '%s': %s\n", host, strerror(errno));
 			sent = 0;
 		} else {
