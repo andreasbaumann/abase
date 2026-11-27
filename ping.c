@@ -95,11 +95,14 @@ main(int argc, char *argv[])
 	
 	char ip_addr[INET_ADDRSTRLEN];
 	char canon_host[FQDN_LEN];
+	/* AI_CANONNAME fills in ai_canonname on the first entry only, and
+	 * leaves it NULL if host already was a numeric address */
+	snprintf(canon_host, sizeof(canon_host), "%s",
+		addresses->ai_canonname ? addresses->ai_canonname : host);
 	ping_address = NULL;
 	for (address = addresses; address != NULL; address = address->ai_next) {
 		struct sockaddr_in* addr = (struct sockaddr_in*)address->ai_addr;
 		inet_ntop(AF_INET, &addr->sin_addr, ip_addr, INET_ADDRSTRLEN);
-		strncpy(canon_host, address->ai_canonname, sizeof(canon_host));
 
 		fd = socket(address->ai_family, address->ai_socktype, address->ai_protocol);
 		if (fd == -1) {
