@@ -120,7 +120,8 @@ main(int argc, char *argv[])
 	}
 	
 	if (ping_address == NULL) {
-		return 1;
+		freeaddrinfo(addresses);
+		eprintf("Unable to reach any address of '%s'\n", host);
 	}
 	
 	signal(SIGINT, terminateHandler);
