@@ -17,8 +17,7 @@ BIN =\
 	more\
 	hexdump\
 	ifconfig\
-	ping\
-	rmmod
+	ping
 
 LIBUTILOBJ = $(LIBUTILSRC:.c=.o)
 OBJ = $(BIN:=.o) $(LIBUTFOBJ) $(LIBUTILOBJ)
