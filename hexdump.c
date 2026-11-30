@@ -59,7 +59,7 @@ main(int argc, char *argv[])
 			buf[pos%BYTES_PER_LINE] = c;
 			pos++;
 		} else {
-			if (pos == 0) {
+			if (pos % BYTES_PER_LINE == 0) {
 				goto END;
 			}
 			if (lastpos == 0) {
