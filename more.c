@@ -20,6 +20,7 @@ int
 main(int argc, char *argv[])
 {
 	int fd;
+	int tty;
 	char c;
 	int col;
 	int row;
@@ -34,7 +35,7 @@ main(int argc, char *argv[])
 		usage();
 	}
 	
-	if (isatty(STDIN_FILENO)) {
+	if (argc > 0) {
 		if ((fd = open(*argv, O_RDONLY)) < 0) {
 			weprintf("open %s:", *argv);
 			return 0;
@@ -44,6 +45,9 @@ main(int argc, char *argv[])
 		fd = STDIN_FILENO;
 	}
 	
+	/* keys must come from the terminal, never from the data */
+	tty = open("/dev/tty", O_RDONLY);
+
 	col = 0;
 	row = 0;
 	while (read(fd, &c, 1) != 0) {
@@ -73,13 +77,13 @@ main(int argc, char *argv[])
 		}
 		putchar(c);
 		
-		if (row<ROWS) {
+		if (row<ROWS || tty < 0) {
 			continue;
 		}
 		
 		puts("--more--");
 		
-		if (read(STDIN_FILENO, &buf, BUFSIZE) < 0) {
+		if (read(tty, &buf, BUFSIZE) < 0) {
 			goto END;
 		}
 		
