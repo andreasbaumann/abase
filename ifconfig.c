@@ -32,6 +32,11 @@ print_interface(char *name)
 	int fd;
 	struct ifreq ifr;
 	int first;
+	int i;
+	char ip_addr[INET_ADDRSTRLEN];
+	char ip_netmask[INET_ADDRSTRLEN];
+	char ip_broadcast[INET_ADDRSTRLEN];
+	char ip_hwaddr[32];
 	
 	fd = socket(AF_INET, SOCK_DGRAM, 0);
 	if (fd < 0) {
@@ -119,7 +124,6 @@ print_interface(char *name)
 	}
  	printf("  mtu %d\n", ifr.ifr_mtu);
 
-	char ip_addr[INET_ADDRSTRLEN];
 	if (ioctl(fd, SIOCGIFADDR, &ifr) == 0) {
 		struct sockaddr_in* addr = (struct sockaddr_in*)&ifr.ifr_addr;
 		inet_ntop(AF_INET, &addr->sin_addr, ip_addr, INET_ADDRSTRLEN);
@@ -127,7 +131,6 @@ print_interface(char *name)
 		ip_addr[0] = '\0';
 	}
 	
-	char ip_netmask[INET_ADDRSTRLEN];
 	if (ioctl(fd, SIOCGIFNETMASK, &ifr) == 0) {
 		struct sockaddr_in* netmask = (struct sockaddr_in*)&ifr.ifr_netmask;
 		inet_ntop(AF_INET, &netmask->sin_addr, ip_netmask, INET_ADDRSTRLEN);
@@ -135,7 +138,6 @@ print_interface(char *name)
 		ip_netmask[0] = '\0';
 	}
 
-	char ip_broadcast[INET_ADDRSTRLEN];
 	if (ioctl(fd, SIOCGIFBRDADDR, &ifr) == 0) {
 		struct sockaddr_in* broadcast = (struct sockaddr_in*)&ifr.ifr_broadaddr;
 		inet_ntop(AF_INET, &broadcast->sin_addr, ip_broadcast, INET_ADDRSTRLEN);
@@ -143,7 +145,6 @@ print_interface(char *name)
 		ip_broadcast[0] = '\0';
 	}
 	
-	char ip_hwaddr[32];
 	if (ioctl(fd, SIOCGIFHWADDR, &ifr) == 0) {
 		memcpy(ip_hwaddr, ifr.ifr_hwaddr.sa_data, 8);
 	} else {
@@ -154,7 +155,7 @@ print_interface(char *name)
 	       ip_addr, ip_netmask, ip_broadcast);
 	printf("        ether ");
 	first = 1;
-	for (int i = 0; i <6; i++) {
+	for (i = 0; i <6; i++) {
 		printf("%s%02x", ( !first ) ? ":" : "", ip_hwaddr[i] & 0xFF); first = 0;
 	}
 	puts("");
