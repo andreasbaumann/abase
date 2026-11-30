@@ -24,6 +24,7 @@ usage(void)
 static void
 terminateHandler(int sig)
 {
+	(void)sig;
 	terminate = 1;
 }
 

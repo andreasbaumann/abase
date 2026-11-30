@@ -1,3 +1,172 @@
 - top
 - more with at least back and forward page, maybe also simple search
 - pkill
+
+hexdump:
+- state: the output is byte identical to 'hexdump -C' for the ordinary
+  case, the offset field, the extra gap after byte 8, '.' for non
+  printables and the trailing total offset all match. checked against
+  empty, 5, 16, 18, 32 and 64 byte input, high bit bytes, a directory and
+  a missing file
+- newhexdump.c holds the fixes for everything below, not yet taken over
+  into hexdump.c. it is byte identical to 'hexdump -C' over 397 differential
+  cases: every size from 0 to 40 both random and repeated, the 255, 256,
+  257, 1023, 1024, 1025, 4095, 4096, 4097 and 8192 byte boundaries, -s and
+  -n swept over 0, 1, 7, 8, 15, 16, 17, 31, 100, 1023, 1024, 1025 and 4096,
+  skips reaching past EOF and past whole files, several files at once, and
+  clustered flags. valgrind is clean, 4 KB now costs 3 reads instead of
+  4113, and offsets past 4 GiB match on a sparse file
+- newhexdump.c diverges from GNU hexdump on purpose in four places: -s also
+  works on a pipe, where GNU fails with "Illegal seek", '-' means stdin,
+  the diagnostics keep the abase 'argv0: open path: reason' form, and a
+  read error exits 1, where GNU prints the error but still exits 0
+- the file argument is ignored unless stdin is a tty, the same
+  isatty(STDIN_FILENO) source selection as in more.c, so 'hexdump f' in a
+  script, in a pipeline or from cron dumps stdin instead of f, silently
+- a spurious trailing line when the size is a multiple of 16: the padding
+  branch keeps running past EOF to finish a partial line, but a full line
+  has nothing left to pad, so it prints 16 blanks and repeats the ASCII
+  column of the previous line, without an offset
+- empty input reads uninitialized memory: 'lastpos == 0' serves both as
+  "unset" and as a real value, so lastpos is assigned twice, first pos and
+  then pos + 1. for a 0 byte file that leaves lastpos = 1, and the ASCII
+  loop prints buf[0], which was never written. the total also comes out as
+  00000001 instead of 00000000, where real hexdump prints nothing at all
+- read errors are swallowed: 'while ((nread = read(...)) >= 0)' leaves the
+  loop on -1 with no weprintf and with exit status 0, so 'hexdump .'
+  prints 00000000 and claims success, where real hexdump says "Is a
+  directory"
+- one read() per byte, strace counts 4113 reads for a 4 KB file. on i486
+  that is the dominant cost, it should read a block into buf
+- isprint(buf[i]) on a plain char is undefined for bytes >= 0x80 and
+  ambiguous with EOF, it needs (unsigned char). no visible difference on
+  glibc or musl today, both yield '.'
+- 'int pos' overflows at 2 GiB although -D_FILE_OFFSET_BITS=64 is in
+  CPPFLAGS, it wants off_t and a wider offset format
+- only *argv is opened although usage says [file ...], so 'hexdump a b'
+  dumps a only and says nothing. '-' is not treated as stdin either, and a
+  failed open still exits 0
+- -C and -v are both accepted no-ops. -C is fine, canonical is the only
+  format. -v is documented as "no squeezing (this is the default)", which
+  is honest, but it means abase diverges from real hexdump, which collapses
+  repeated lines to '*', so -v exists for compatibility only. decided for
+  newhexdump.c: squeeze by default like hexdump(1) and let -v switch it
+  off, which gives -v a meaning. if the documented behaviour is preferred
+  instead, the squeeze is one branch in emit() and comes out again easily
+- no -n and no -s, and none of the other formats (-b, -c, -d, -o, -x, -e).
+  newhexdump.c adds -n and -s, taking decimal, 0x hex and 0 octal like
+  hexdump(1) does, but no size suffixes. the other output formats are a
+  much bigger job and stay open
+- hexdump.1 documents -v as "no squeezing of consecutive identical lines
+  (this is the default)", which stops being true once newhexdump.c is
+  taken over, and it does not mention -n and -s
+
+more:
+- state: newmore.c holds a draft of back and forward paging, not yet taken
+  over into more.c. builds with gcc and tcc, with and without curses, and
+  was tested under a pty for paging, line wrapping, piped input, j/k
+  stepping and non-tty stdout
+- keys in the draft: SPACE and f page forward, RETURN and j one line, b
+  page back, k one line back, q quit. paging forward just keeps printing,
+  so the scrollback stays intact. only backwards does a clear and redraw,
+  and falls back to a plain newline separator on a terminal without clear
+- curses is needed for the cosmetics only. the navigation itself needs a
+  line buffer, as a pipe cannot lseek. single key input is termios with
+  ~(ICANON|ECHO) and VMIN 1, and the screen size comes from TIOCGWINSZ.
+  terminfo only adds the size fallback, the highlighted prompt (smso and
+  rmso) and clear for the repaint, all behind HAVE_CURSES
+- do not use initscr: full screen curses takes over the screen and throws
+  away the scrollback, which is the opposite of what more is for
+- the two 'more' questions in README are answered by the draft: non line
+  keyboard input is termios, and bold/standout comes from terminfo behind
+  HAVE_CURSES, so the plain build keeps no dependency at all
+- for netbsd-curses use tigetstr and tigetnum, not the SVr4 capability
+  variables enter_standout_mode, lines and columns. those are an ncurses
+  and SVr4 extra, netbsd libterminfo only has the function interface
+- include <term.h> alone, never <curses.h>: it defines standout() as a
+  macro and declares raw(), both of which collide with static functions of
+  those names
+- OK and ERR live in curses.h, not in term.h, so check setupterm through
+  its errret argument. that also keeps it from exit()ing on unknown TERM
+- tcc compiles the draft cleanly both ways. the only link error seen was
+  tcc against glibc libc_nonshared.a, where atexit lives, which does not
+  exist on musl
+- build: add CURSESCPPFLAGS = -DHAVE_CURSES and CURSESLDLIBS to config.mk
+  (-lterminfo for netbsd-curses, -lncurses or -ltinfo for ncurses), both
+  commented out by default, and override the suffix rules for more only:
+      more.o: more.c
+              $(CC) $(CFLAGS) $(CPPFLAGS) $(CURSESCPPFLAGS) -o $@ -c more.c
+      more: more.o $(LIB)
+              $(CC) $(LDFLAGS) -o $@ more.o $(LIB) $(CURSESLDLIBS)
+  abase-box needs the same two variables in its single $(CC) line
+- bugs in more.c that the draft also fixes:
+  - the --more-- prompt reads from STDIN_FILENO, which is the data itself
+    when input is piped, so 'cat x | more' eats x as keystrokes. the keys
+    have to come from /dev/tty
+  - 'while (read(fd, &c, 1) != 0)' spins forever on a read error
+  - it pages at ROWS, but the prompt costs a line, so one row always
+    scrolls off. it has to be rows - 1
+  - the tab stop '((col+1) | 0x07)+1' jumps two stops when col is 7 mod 8,
+    it should be (col / 8 + 1) * 8
+  - col is computed and never used, so a wrapped long line is counted as a
+    single row
+  - isatty(STDIN_FILENO) picks the source, so 'more file < /dev/null'
+    ignores file
+  - 'int buf[BUFSIZE]' is read as 10 bytes, and usage says [file ...]
+    while only *argv is ever opened
+  - there is no paging bypass when stdout is not a tty, more should behave
+    like cat there
+- open decisions before more.c is touched:
+  - memory: the draft keeps every line consumed, so paging to the end of a
+    1 GB log costs 1 GB RSS, where real more spills to a tmpfile. that
+    matters on i486. the alternative is lseek for regular files and a
+    buffer for pipes only, at the price of a second code path
+  - size: 96 to 393 lines. a seek only version (files only, no b on a
+    pipe) would be about half of that
+  - multiple files get the name in the prompt, but there is no ::::::::
+    header, no prompt between files, and q only skips to the next file
+    instead of quitting
+  - '/' search is nearly free on top of the line index, decide whether it
+    goes into the same pass
+  - the exit status stays 0 on a failed open, as it is now, while real
+    more returns non-zero
+- more.1 documents RETURN only and needs the new keys
+
+ping:
+- state: works for IPv4, sends one ICMP ECHO per second, prints statistics on
+  Ctrl-C. needs root, as it uses a raw socket. fixed so far: canon_host taken
+  from the first address only, ai_addrlen in sendto, transmitted counter,
+  packet loss as a double
+- newping.c holds a merged version of the three changes below (datagram
+  socket, IP header skip, reply check), not yet taken over into ping.c
+- no root: try socket(SOCK_DGRAM, IPPROTO_ICMP) first and fall back to
+  SOCK_RAW. note that the kernel default of net.ipv4.ping_group_range is
+  "1 0", which refuses the datagram socket even for root, so the raw fallback
+  stays needed on systems that do not set the sysctl (systemd ships it in
+  /usr/lib/sysctl.d/50-default.conf)
+- the reply is never parsed: 'header.type != 69' compares the IP version/IHL
+  byte, not the ICMP type. a raw socket hands us the IP header, so skip
+  ihl * 4 and check for ICMP_ECHOREPLY. right now ICMP errors (type 11 time
+  exceeded, type 3 unreachable) are counted as successful replies
+- no reply matching: check un.echo.sequence, and ignore our own ICMP_ECHO,
+  which a raw socket reads back on loopback. the id cannot be used on a
+  datagram socket, the kernel overwrites it with its own port number
+- receive buffer is too small: 64 bytes for an 84 byte raw reply, so the
+  payload is silently truncated
+- ttl printed is the one we set, not the one received. a datagram socket has
+  no IP header, so that needs IP_RECVTTL and recvmsg
+- bytes printed is sizeof(packet) instead of what really arrived
+- ICMP errors on a datagram socket go to the error queue, so reporting
+  "Time to live exceeded" and friends needs MSG_ERRQUEUE
+- eprintf for SO_RCVTIMEO has one %s and two arguments, prints the host name
+  instead of the error
+- send and receive are serialized: only one packet outstanding, a reply later
+  than the 1 second timeout counts as loss, and the cadence drifts to 1-2
+  seconds. decouple them and put a timestamp into the payload
+- no options at all: -c, -i, -s, -W, -t, -q, -n, -4, -6
+- no rtt min/avg/max/mdev in the statistics
+- no IPv6, ai_family is hardcoded to AF_INET
+- Linux only: struct iphdr, struct icmphdr, SOL_IP and the datagram ICMP
+  socket. the BSDs use struct ip and struct icmp, and have no unprivileged
+  ping socket
+- ping.1 does not mention the options above and implies that root is needed
