@@ -69,6 +69,11 @@ main(int argc, char *argv[])
 	struct sockaddr_in sending_address;
 	int res, fd;
 	struct timespec time_start, time_end;
+	struct timeval tv_out;
+	char ip_addr[INET_ADDRSTRLEN];
+	char canon_host[FQDN_LEN];
+	int ttl_val = 255;
+	int counter = 0, sent = 0, received = 0;
 
 	ARGBEGIN {
 	default:
@@ -94,8 +99,6 @@ main(int argc, char *argv[])
 		return 1;
 	}
 	
-	char ip_addr[INET_ADDRSTRLEN];
-	char canon_host[FQDN_LEN];
 	/* AI_CANONNAME fills in ai_canonname on the first entry only, and
 	 * leaves it NULL if host already was a numeric address */
 	snprintf(canon_host, sizeof(canon_host), "%s",
@@ -129,14 +132,12 @@ main(int argc, char *argv[])
 	
 	printf("PING %s (%s)\n", canon_host, ip_addr);
 
-	int ttl_val = 255;
 	if (setsockopt(fd, SOL_IP, IP_TTL, &ttl_val, sizeof(ttl_val)) < 0) {
 		freeaddrinfo(addresses);
 		close(fd);
 		eprintf("Unable to set TTL on socket to '%s': %s\n", host, strerror(errno));
 	}
 
-	struct timeval tv_out;
 	tv_out.tv_sec = 1;
 	tv_out.tv_usec = 0;
 	if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv_out, sizeof(tv_out)) < 0) {
@@ -145,18 +146,19 @@ main(int argc, char *argv[])
 		eprintf("Unable to set receive time on socket to '%s': %s\n", host, strerror(errno));
 	}
 	
-	int counter = 0;
-	int sent = 0;
-	int received = 0;
 	while (!terminate) {
 		struct ping_packet packet;
+		unsigned int address_len;
+		size_t i;
+		double timeElapsed;
+		long double rtt_msec;
 		
 		memset(&packet, 0, sizeof(packet));
 		packet.header.type = ICMP_ECHO;
 		packet.header.code = 0; /* ECHO */
 		packet.header.un.echo.id = getpid();
 		packet.header.un.echo.sequence = counter;
-		for (int i = 0; i < sizeof(packet.msg)-1; i++) {
+		for (i = 0; i < sizeof(packet.msg)-1; i++) {
 			packet.msg[i] = counter+i;
 		}
 		packet.header.checksum = 0; /* set to 0 for checksum computation */
@@ -178,7 +180,7 @@ main(int argc, char *argv[])
 			sent = 1;
 		}
 
-		unsigned int address_len = sizeof(sending_address);
+		address_len = sizeof(sending_address);
 		if (recvfrom(fd, &packet, sizeof(packet), 0, (struct sockaddr *)&sending_address, &address_len) <= 0) {
 			if (errno == EAGAIN || errno == EINTR) {
 				// ok, not reachable or interrupted by Ctrl-C
@@ -198,8 +200,8 @@ main(int argc, char *argv[])
 					inet_ntop(AF_INET, &sending_address.sin_addr, ip_addr, INET_ADDRSTRLEN);
 
 					clock_gettime(CLOCK_MONOTONIC, &time_end);
-					double timeElapsed = ((double)(time_end.tv_nsec - time_start.tv_nsec)) / 1000000.0;
-					long double rtt_msec = (time_end.tv_sec - time_start.tv_sec) * 1000.0 + timeElapsed;
+					timeElapsed = ((double)(time_end.tv_nsec - time_start.tv_nsec)) / 1000000.0;
+					rtt_msec = (time_end.tv_sec - time_start.tv_sec) * 1000.0 + timeElapsed;
 
 					printf("%ld bytes from %s (%s): icmp_seq=%d ttl=%d time=%0.3Lf ms\n",
 						sizeof(packet), host, ip_addr, counter, ttl_val, rtt_msec);
