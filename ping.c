@@ -132,7 +132,7 @@ main(int argc, char *argv[])
 	if (setsockopt(fd, SOL_IP, IP_TTL, &ttl_val, sizeof(ttl_val)) < 0) {
 		freeaddrinfo(addresses);
 		close(fd);
-		eprintf("Unable to set TTL on socket to host %s: %s\n", host, strerror(errno));
+		eprintf("Unable to set TTL on socket to '%s': %s\n", host, strerror(errno));
 	}
 
 	struct timeval tv_out;
@@ -141,7 +141,7 @@ main(int argc, char *argv[])
 	if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv_out, sizeof(tv_out)) < 0) {
 		freeaddrinfo(addresses);
 		close(fd);
-		eprintf("Unable to set receive time on socket: %s\n", host, strerror(errno));
+		eprintf("Unable to set receive time on socket to '%s': %s\n", host, strerror(errno));
 	}
 	
 	int counter = 0;
