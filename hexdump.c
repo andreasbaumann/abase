@@ -59,6 +59,9 @@ main(int argc, char *argv[])
 			buf[pos%BYTES_PER_LINE] = c;
 			pos++;
 		} else {
+			if (pos == 0) {
+				goto END;
+			}
 			if (lastpos == 0) {
 				lastpos = pos;
 			}
@@ -87,7 +90,9 @@ main(int argc, char *argv[])
 		}
 	}
 END:
-	printf("%08x\n", pos);
+	if (pos > 0) {
+		printf("%08x\n", pos);
+	}
 
 
 	if (fd > STDERR_FILENO) {
