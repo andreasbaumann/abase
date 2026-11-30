@@ -38,7 +38,7 @@ main(int argc, char *argv[])
 		usage();
 	}
 
-	if (isatty(STDIN_FILENO)) {
+	if (argc > 0) {
 		if ((fd = open(*argv, O_RDONLY)) < 0) {
 			weprintf("open %s:", *argv);
 			return 0;
