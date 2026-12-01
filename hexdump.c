@@ -99,5 +99,9 @@ END:
 		close(fd);
 	}
 	
+	if (nread < 0) {
+		weprintf("read:");
+		return 1;
+	}
 	return 0;
 }
