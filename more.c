@@ -21,6 +21,7 @@ main(int argc, char *argv[])
 {
 	int fd;
 	int tty;
+	int nread;
 	char c;
 	int col;
 	int row;
@@ -50,7 +51,7 @@ main(int argc, char *argv[])
 
 	col = 0;
 	row = 0;
-	while (read(fd, &c, 1) != 0) {
+	while ((nread = read(fd, &c, 1)) > 0) {
 		switch (c) {
 			case '\r':
 				col = 0;
@@ -83,7 +84,7 @@ main(int argc, char *argv[])
 		
 		puts("--more--");
 		
-		if (read(tty, &buf, BUFSIZE) < 0) {
+		if ((nread = read(tty, &buf, BUFSIZE)) <= 0) {
 			goto END;
 		}
 		
@@ -96,5 +97,9 @@ END:
 		close(fd);
 	}
 	
+	if (nread < 0) {
+		weprintf("read:");
+		return 1;
+	}
 	return 0;
 }
